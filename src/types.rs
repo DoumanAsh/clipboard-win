@@ -40,6 +40,7 @@ pub type LPVOID = *mut c_void;
 pub type HDC = *mut c_void;
 pub type HDROP = *mut c_void;
 pub type HBITMAP = *mut c_void;
+pub type HENHMETAFILE = *mut c_void;
 
 #[repr(C)]
 #[derive(Copy, Clone)]

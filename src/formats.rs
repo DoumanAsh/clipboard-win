@@ -229,6 +229,26 @@ impl From<&Bitmap> for u32 {
 }
 
 #[derive(Copy, Clone)]
+///Format for enhanced metafile images i.e. `CF_ENHMETAFILE`.
+///
+///`Setter` expects bytes of EMF file, which are turned into metafile handle.
+pub struct EnhMetaFile;
+
+impl<T: AsRef<[u8]>> Setter<T> for EnhMetaFile {
+    #[inline(always)]
+    fn write_clipboard(&self, data: &T) -> SysResult<()> {
+        crate::raw::set_enh_metafile(data.as_ref())
+    }
+}
+
+impl From<&EnhMetaFile> for u32 {
+    #[inline(always)]
+    fn from(_: &EnhMetaFile) -> Self {
+        CF_ENHMETAFILE
+    }
+}
+
+#[derive(Copy, Clone)]
 ///HTML Foramt
 ///
 ///Reference: <https://learn.microsoft.com/en-us/windows/win32/dataxchg/html-clipboard-format>
@@ -280,4 +300,4 @@ impl From<&Html> for u32 {
     }
 }
 
-impl_format!(Html, Bitmap, RawData, Unicode, FileList);
+impl_format!(Html, Bitmap, EnhMetaFile, RawData, Unicode, FileList);

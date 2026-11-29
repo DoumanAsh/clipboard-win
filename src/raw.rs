@@ -20,6 +20,12 @@ const BI_RGB: DWORD = 0;
 const DIB_RGB_COLORS: DWORD = 0;
 const ERROR_INCORRECT_SIZE: DWORD = 1462;
 const CP_UTF8: DWORD = 65001;
+//Type of the header record (EMR_HEADER), which starts every enhanced metafile.
+const EMR_HEADER: DWORD = 1;
+//Signature of enhanced metafile header (ENHMETA_SIGNATURE), which is " EMF" in ASCII.
+const ENHMETA_SIGNATURE: DWORD = 0x464D4520;
+//Size of enhanced metafile header without its optional extensions.
+const ENHMETA_HEADER_MIN_LEN: usize = 88;
 
 use error_code::ErrorCode;
 
@@ -43,6 +49,21 @@ fn invalid_data() -> ErrorCode {
 fn free_dc(data: HDC, _: usize) {
     unsafe {
         ReleaseDC(ptr::null_mut(), data);
+    }
+}
+
+#[inline(always)]
+fn free_enh_metafile(data: HENHMETAFILE, _: usize) {
+    unsafe {
+        DeleteEnhMetaFile(data);
+    }
+}
+
+#[inline(always)]
+fn read_dword_le(data: &[u8], offset: usize) -> Option<DWORD> {
+    match data.get(offset..offset.checked_add(4)?) {
+        Some(&[a, b, c, d]) => Some(DWORD::from_le_bytes([a, b, c, d])),
+        _ => None,
     }
 }
 
@@ -920,6 +941,78 @@ fn set_file_list_inner(paths: &[impl AsRef<str>], empty: EmptyFn) -> SysResult<(
     } else {
         Err(ErrorCode::last_system())
     }
+}
+
+#[inline(always)]
+///Sets enhanced metafile onto clipboard, from raw bytes of EMF file, returning whether it was successful.
+///
+///Creates metafile handle out of `data` by means of ```SetEnhMetaFileBits``` and sets it as `CF_ENHMETAFILE`.
+///When clipboard accepts the handle, system takes ownership of it.
+///Otherwise the handle is deleted by means of ```DeleteEnhMetaFile```.
+///
+///This function empties the clipboard before setting the data.
+///
+///Returns `ERROR_INCORRECT_SIZE` if `data` is shorter than metafile header or than size stated by header.
+///
+///Returns `ERROR_INVALID_DATA` if `data` does not start with enhanced metafile header.
+///Note that Windows metafile (WMF) is not accepted.
+pub fn set_enh_metafile(data: &[u8]) -> SysResult<()> {
+    set_enh_metafile_inner(data, options::DoClear::EMPTY_FN)
+}
+
+#[inline(always)]
+///Sets enhanced metafile onto clipboard, from raw bytes of EMF file, returning whether it was successful.
+///
+///Refer to [set_enh_metafile] for details.
+///
+///Allows to customize clipboard setting behavior
+///
+///- `C` - Specifies clearing behavior
+pub fn set_enh_metafile_with<C: Clearing>(data: &[u8], _is_clear: C) -> SysResult<()> {
+    set_enh_metafile_inner(data, C::EMPTY_FN)
+}
+
+fn set_enh_metafile_inner(data: &[u8], clear: EmptyFn) -> SysResult<()> {
+    if data.len() < ENHMETA_HEADER_MIN_LEN || data.len() > c_uint::MAX as usize {
+        return Err(ErrorCode::new_system(ERROR_INCORRECT_SIZE as _));
+    }
+
+    //SetEnhMetaFileBits accepts only enhanced metafile, which starts with header record
+    if read_dword_le(data, 0) != Some(EMR_HEADER) || read_dword_le(data, 40) != Some(ENHMETA_SIGNATURE) {
+        return Err(invalid_data());
+    }
+
+    //Header states size of whole metafile, which must be within provided data
+    match read_dword_le(data, 48) {
+        Some(size) if size as usize <= data.len() => (),
+        _ => return Err(ErrorCode::new_system(ERROR_INCORRECT_SIZE as _)),
+    }
+
+    let handle = unsafe {
+        SetEnhMetaFileBits(data.len() as c_uint, data.as_ptr())
+    };
+
+    if handle.is_null() {
+        //SetEnhMetaFileBits is not documented to set last error
+        let error = ErrorCode::last_system();
+        return Err(match error.raw_code() {
+            0 => invalid_data(),
+            _ => error,
+        });
+    }
+
+    //Deletes metafile, unless clipboard takes ownership of it
+    let handle = crate::utils::Scope(handle, free_enh_metafile, 0);
+
+    let _ = (clear)();
+    if unsafe { SetClipboardData(formats::CF_ENHMETAFILE, handle.0).is_null() } {
+        //Error is retrieved before metafile is deleted
+        return Err(ErrorCode::last_system());
+    }
+
+    //SetClipboardData takes ownership
+    mem::forget(handle);
+    Ok(())
 }
 
 ///Enumerator over available clipboard formats.
