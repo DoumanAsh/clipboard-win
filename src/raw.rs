@@ -1049,8 +1049,6 @@ fn set_enh_metafile_inner(metafile: EnhMetafileInput<'_>, clear: EmptyFn) -> Sys
 ///
 ///Returns `ERROR_NOT_ENOUGH_MEMORY` if `out` cannot grow by size of metafile.
 ///
-///Returns `ERROR_INVALID_DATA` if content of the handle cannot be retrieved.
-///
 ///# Pre-conditions:
 ///
 ///* [open()](fn.open.html) has been called.
@@ -1063,7 +1061,7 @@ pub fn get_enh_metafile(out: &mut alloc::vec::Vec<u8>, limit: usize) -> SysResul
     };
 
     if size == 0 {
-        return Err(enh_metafile_error());
+        return Err(ErrorCode::last_system());
     }
 
     let size_bytes = size as usize;
@@ -1083,22 +1081,13 @@ pub fn get_enh_metafile(out: &mut alloc::vec::Vec<u8>, limit: usize) -> SysResul
     };
 
     if written == 0 || written > size {
-        let error = enh_metafile_error();
+        let error = ErrorCode::last_system();
         out.truncate(start);
         return Err(error);
     }
 
     out.truncate(start + written as usize);
     Ok(written as usize)
-}
-
-//GetEnhMetaFileBits is not documented to set last error
-fn enh_metafile_error() -> ErrorCode {
-    let error = ErrorCode::last_system();
-    match error.raw_code() {
-        0 => invalid_data(),
-        _ => error,
-    }
 }
 
 ///Enumerator over available clipboard formats.
