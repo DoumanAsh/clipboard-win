@@ -943,21 +943,61 @@ fn set_file_list_inner(paths: &[impl AsRef<str>], empty: EmptyFn) -> SysResult<(
     }
 }
 
+#[derive(Copy, Clone)]
+///Enhanced metafile, i.e. raw bytes of EMF file, which passed validation.
+///
+///All validation is performed by [EnhMetafile::new], separately from system calls,
+///so that errors of invalid input are not mixed with errors of ```SetEnhMetaFileBits```.
+///
+///Not to be confused with [formats::EnhMetaFile], which is clipboard format.
+pub struct EnhMetafile<'a> {
+    data: &'a [u8],
+}
+
+impl<'a> EnhMetafile<'a> {
+    ///Validates raw bytes of EMF file.
+    ///
+    ///Returns `ERROR_INCORRECT_SIZE` if `data` is shorter than metafile header or than size stated by header.
+    ///
+    ///Returns `ERROR_INVALID_DATA` if `data` does not start with enhanced metafile header.
+    ///Note that Windows metafile (WMF) is not accepted.
+    pub fn new(data: &'a [u8]) -> SysResult<Self> {
+        //SetEnhMetaFileBits takes size as c_uint
+        if data.len() < ENHMETA_HEADER_MIN_LEN || data.len() > c_uint::MAX as usize {
+            return Err(ErrorCode::new_system(ERROR_INCORRECT_SIZE as _));
+        }
+
+        //SetEnhMetaFileBits accepts only enhanced metafile, which starts with header record
+        if read_dword_le(data, 0) != Some(EMR_HEADER) || read_dword_le(data, 40) != Some(ENHMETA_SIGNATURE) {
+            return Err(invalid_data());
+        }
+
+        //Header states size of whole metafile, which must be within provided data
+        match read_dword_le(data, 48) {
+            Some(size) if size as usize <= data.len() => Ok(Self { data }),
+            _ => Err(ErrorCode::new_system(ERROR_INCORRECT_SIZE as _)),
+        }
+    }
+
+    #[inline(always)]
+    ///Returns raw bytes of EMF file.
+    pub fn as_bytes(&self) -> &'a [u8] {
+        self.data
+    }
+}
+
 #[inline(always)]
 ///Sets enhanced metafile onto clipboard, from raw bytes of EMF file, returning whether it was successful.
+///
+///Validates `data` by means of [EnhMetafile::new], returning its error before clipboard is changed.
 ///
 ///Creates metafile handle out of `data` by means of ```SetEnhMetaFileBits``` and sets it as `CF_ENHMETAFILE`.
 ///When clipboard accepts the handle, system takes ownership of it.
 ///Otherwise the handle is deleted by means of ```DeleteEnhMetaFile```.
 ///
 ///This function empties the clipboard before setting the data.
-///
-///Returns `ERROR_INCORRECT_SIZE` if `data` is shorter than metafile header or than size stated by header.
-///
-///Returns `ERROR_INVALID_DATA` if `data` does not start with enhanced metafile header.
-///Note that Windows metafile (WMF) is not accepted.
 pub fn set_enh_metafile(data: &[u8]) -> SysResult<()> {
-    set_enh_metafile_inner(data, options::DoClear::EMPTY_FN)
+    set_enh_metafile_inner(EnhMetafile::new(data)?, options::DoClear::EMPTY_FN)
 }
 
 #[inline(always)]
@@ -969,25 +1009,13 @@ pub fn set_enh_metafile(data: &[u8]) -> SysResult<()> {
 ///
 ///- `C` - Specifies clearing behavior
 pub fn set_enh_metafile_with<C: Clearing>(data: &[u8], _is_clear: C) -> SysResult<()> {
-    set_enh_metafile_inner(data, C::EMPTY_FN)
+    set_enh_metafile_inner(EnhMetafile::new(data)?, C::EMPTY_FN)
 }
 
-fn set_enh_metafile_inner(data: &[u8], clear: EmptyFn) -> SysResult<()> {
-    if data.len() < ENHMETA_HEADER_MIN_LEN || data.len() > c_uint::MAX as usize {
-        return Err(ErrorCode::new_system(ERROR_INCORRECT_SIZE as _));
-    }
+fn set_enh_metafile_inner(metafile: EnhMetafile<'_>, clear: EmptyFn) -> SysResult<()> {
+    let data = metafile.as_bytes();
 
-    //SetEnhMetaFileBits accepts only enhanced metafile, which starts with header record
-    if read_dword_le(data, 0) != Some(EMR_HEADER) || read_dword_le(data, 40) != Some(ENHMETA_SIGNATURE) {
-        return Err(invalid_data());
-    }
-
-    //Header states size of whole metafile, which must be within provided data
-    match read_dword_le(data, 48) {
-        Some(size) if size as usize <= data.len() => (),
-        _ => return Err(ErrorCode::new_system(ERROR_INCORRECT_SIZE as _)),
-    }
-
+    //Size fits into c_uint, as validated by EnhMetafile::new
     let handle = unsafe {
         SetEnhMetaFileBits(data.len() as c_uint, data.as_ptr())
     };

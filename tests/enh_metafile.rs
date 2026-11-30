@@ -104,6 +104,7 @@ fn should_reject_invalid_enh_metafile() {
 
     let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
     raw::empty().expect("Empty clipboard");
+    raw::set_string_with("unchanged", NoClear).expect("Write text");
 
     let error = raw::set_enh_metafile(&[]).expect_err("Empty data");
     assert_eq!(error.raw_code(), ERROR_INCORRECT_SIZE);
@@ -122,7 +123,10 @@ fn should_reject_invalid_enh_metafile() {
     let error = raw::set_enh_metafile(&no_signature).expect_err("No signature");
     assert_eq!(error.raw_code(), ERROR_INVALID_DATA);
 
+    //Invalid input is rejected before clipboard is emptied
     assert!(!is_format_avail(CF_ENHMETAFILE));
+    let text: String = clipboard_win::get(Unicode).expect("Read text");
+    assert_eq!(text, "unchanged");
 }
 
 fn should_delete_enh_metafile_on_failure() {
@@ -135,6 +139,52 @@ fn should_delete_enh_metafile_on_failure() {
         let _ = raw::set_enh_metafile_with(&emf, NoClear).expect_err("Clipboard is not open");
     }
     assert_eq!(gdi_objects(), before);
+}
+
+fn validation_error(data: &[u8]) -> i32 {
+    match raw::EnhMetafile::new(data) {
+        Ok(_) => panic!("Invalid metafile is accepted"),
+        Err(error) => error.raw_code(),
+    }
+}
+
+//Validation makes no system call, so clipboard is not opened.
+#[test]
+fn enh_metafile_should_validate() {
+    let emf = sample_emf();
+
+    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
+    assert_eq!(metafile.as_bytes(), &emf[..]);
+
+    //Data past size stated by header is allowed
+    let mut longer = emf.clone();
+    longer.extend_from_slice(&[0u8; 4]);
+    let metafile = raw::EnhMetafile::new(&longer).expect("Longer than header states");
+    assert_eq!(metafile.as_bytes(), &longer[..]);
+
+    assert_eq!(validation_error(&[]), ERROR_INCORRECT_SIZE);
+    assert_eq!(validation_error(&emf[..87]), ERROR_INCORRECT_SIZE);
+    assert_eq!(validation_error(&emf[..88]), ERROR_INCORRECT_SIZE);
+    assert_eq!(validation_error(&emf[..127]), ERROR_INCORRECT_SIZE);
+
+    let mut too_large = emf.clone();
+    too_large[48..52].copy_from_slice(&129u32.to_le_bytes());
+    assert_eq!(validation_error(&too_large), ERROR_INCORRECT_SIZE);
+
+    assert_eq!(validation_error(&[0u8; 128]), ERROR_INVALID_DATA);
+
+    let mut no_header = emf.clone();
+    no_header[0] = 2;
+    assert_eq!(validation_error(&no_header), ERROR_INVALID_DATA);
+
+    let mut no_signature = emf.clone();
+    no_signature[40] = b'W';
+    assert_eq!(validation_error(&no_signature), ERROR_INVALID_DATA);
+
+    //Windows metafile, starting with placeable header
+    let mut wmf = vec![0u8; 128];
+    wmf[..4].copy_from_slice(&0x9AC6CDD7u32.to_le_bytes());
+    assert_eq!(validation_error(&wmf), ERROR_INVALID_DATA);
 }
 
 macro_rules! run {
