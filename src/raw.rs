@@ -1021,12 +1021,7 @@ fn set_enh_metafile_inner(metafile: EnhMetafile<'_>, clear: EmptyFn) -> SysResul
     };
 
     if handle.is_null() {
-        //SetEnhMetaFileBits is not documented to set last error
-        let error = ErrorCode::last_system();
-        return Err(match error.raw_code() {
-            0 => invalid_data(),
-            _ => error,
-        });
+        return Err(ErrorCode::last_system());
     }
 
     //Deletes metafile, unless clipboard takes ownership of it
