@@ -19,6 +19,8 @@ const CBM_INIT: DWORD = 0x04;
 const BI_RGB: DWORD = 0;
 const DIB_RGB_COLORS: DWORD = 0;
 const ERROR_INCORRECT_SIZE: DWORD = 1462;
+const ERROR_NOT_ENOUGH_MEMORY: DWORD = 8;
+const ERROR_INSUFFICIENT_BUFFER: DWORD = 122;
 const CP_UTF8: DWORD = 65001;
 //Type of the header record (EMR_HEADER), which starts every enhanced metafile.
 const EMR_HEADER: DWORD = 1;
@@ -1036,6 +1038,67 @@ fn set_enh_metafile_inner(metafile: EnhMetafileInput<'_>, clear: EmptyFn) -> Sys
     //SetClipboardData takes ownership
     mem::forget(handle);
     Ok(())
+}
+
+///Reads enhanced metafile, appending bytes of EMF file to `out` and returning number of bytes read on success.
+///
+///Retrieves `CF_ENHMETAFILE` handle and copies its content by means of ```GetEnhMetaFileBits```.
+///The handle remains owned by clipboard: it is neither copied nor deleted, so nothing is left to free.
+///
+///Metafile larger than `limit` bytes is not read: `ERROR_INSUFFICIENT_BUFFER` is returned and `out` is left unchanged.
+///
+///Returns `ERROR_NOT_ENOUGH_MEMORY` if `out` cannot grow by size of metafile.
+///
+///Returns `ERROR_INVALID_DATA` if content of the handle cannot be retrieved.
+///
+///# Pre-conditions:
+///
+///* [open()](fn.open.html) has been called.
+pub fn get_enh_metafile(out: &mut alloc::vec::Vec<u8>, limit: usize) -> SysResult<usize> {
+    let handle = get_clipboard_data(formats::CF_ENHMETAFILE)?;
+
+    //With no buffer, the function returns size of metafile
+    let size = unsafe {
+        GetEnhMetaFileBits(handle.as_ptr(), 0, ptr::null_mut())
+    };
+
+    if size == 0 {
+        return Err(enh_metafile_error());
+    }
+
+    let size_bytes = size as usize;
+    if size_bytes > limit {
+        return Err(ErrorCode::new_system(ERROR_INSUFFICIENT_BUFFER as _));
+    }
+
+    if out.try_reserve_exact(size_bytes).is_err() {
+        return Err(ErrorCode::new_system(ERROR_NOT_ENOUGH_MEMORY as _));
+    }
+
+    let start = out.len();
+    out.resize(start + size_bytes, 0);
+
+    let written = unsafe {
+        GetEnhMetaFileBits(handle.as_ptr(), size, out.as_mut_ptr().add(start))
+    };
+
+    if written == 0 || written > size {
+        let error = enh_metafile_error();
+        out.truncate(start);
+        return Err(error);
+    }
+
+    out.truncate(start + written as usize);
+    Ok(written as usize)
+}
+
+//GetEnhMetaFileBits is not documented to set last error
+fn enh_metafile_error() -> ErrorCode {
+    let error = ErrorCode::last_system();
+    match error.raw_code() {
+        0 => invalid_data(),
+        _ => error,
+    }
 }
 
 ///Enumerator over available clipboard formats.
