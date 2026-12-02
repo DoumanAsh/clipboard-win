@@ -74,6 +74,7 @@ fn gdi_objects() -> u32 {
 fn should_set_enh_metafile() {
     let emf = sample_emf();
     assert_eq!(emf.len(), 128);
+    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
 
     let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
     EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
@@ -81,15 +82,22 @@ fn should_set_enh_metafile() {
     assert!(is_format_avail(CF_ENHMETAFILE));
     assert!(EnhMetaFile.is_format_avail());
     assert_eq!(read_enh_metafile(), emf);
+
+    raw::set_string_with("metafile", NoClear).expect("Write text");
+    raw::set_enh_metafile(metafile).expect("To set metafile and clear text");
+
+    assert!(!is_format_avail(CF_UNICODETEXT));
+    assert_eq!(read_enh_metafile(), emf);
 }
 
 fn should_set_enh_metafile_without_clear() {
     let emf = sample_emf();
+    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
 
     let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
     raw::empty().expect("Empty clipboard");
     raw::set_string_with("metafile", NoClear).expect("Write text");
-    raw::set_enh_metafile_with(&emf, NoClear).expect("To set metafile");
+    raw::set_enh_metafile_with(metafile, NoClear).expect("To set metafile");
 
     assert!(is_format_avail(CF_UNICODETEXT));
     assert!(is_format_avail(CF_ENHMETAFILE));
@@ -99,28 +107,15 @@ fn should_set_enh_metafile_without_clear() {
     assert_eq!(text, "metafile");
 }
 
-fn should_reject_invalid_enh_metafile() {
-    let emf = sample_emf();
-
+fn should_reject_invalid_enh_metafile_in_format_setter() {
     let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
     raw::empty().expect("Empty clipboard");
     raw::set_string_with("unchanged", NoClear).expect("Write text");
 
-    let error = raw::set_enh_metafile(&[]).expect_err("Empty data");
+    let error = EnhMetaFile.write_clipboard(&[]).expect_err("Empty data");
     assert_eq!(error.raw_code(), ERROR_INCORRECT_SIZE);
 
-    let error = raw::set_enh_metafile(&emf[..87]).expect_err("Truncated header");
-    assert_eq!(error.raw_code(), ERROR_INCORRECT_SIZE);
-
-    let error = raw::set_enh_metafile(&emf[..127]).expect_err("Truncated metafile");
-    assert_eq!(error.raw_code(), ERROR_INCORRECT_SIZE);
-
-    let error = raw::set_enh_metafile(&[0u8; 128]).expect_err("Not a metafile");
-    assert_eq!(error.raw_code(), ERROR_INVALID_DATA);
-
-    let mut no_signature = emf.clone();
-    no_signature[40] = b'W';
-    let error = raw::set_enh_metafile(&no_signature).expect_err("No signature");
+    let error = EnhMetaFile.write_clipboard(&[0u8; 128]).expect_err("Not a metafile");
     assert_eq!(error.raw_code(), ERROR_INVALID_DATA);
 
     //Invalid input is rejected before clipboard is emptied
@@ -131,12 +126,13 @@ fn should_reject_invalid_enh_metafile() {
 
 fn should_delete_enh_metafile_on_failure() {
     let emf = sample_emf();
+    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
 
     //Clipboard is not open, so SetClipboardData fails after metafile is created.
-    let _ = raw::set_enh_metafile_with(&emf, NoClear).expect_err("Clipboard is not open");
+    let _ = raw::set_enh_metafile_with(metafile, NoClear).expect_err("Clipboard is not open");
     let before = gdi_objects();
     for _ in 0..64 {
-        let _ = raw::set_enh_metafile_with(&emf, NoClear).expect_err("Clipboard is not open");
+        let _ = raw::set_enh_metafile_with(metafile, NoClear).expect_err("Clipboard is not open");
     }
     assert_eq!(gdi_objects(), before);
 }
@@ -198,6 +194,6 @@ macro_rules! run {
 fn enh_metafile_should_work() {
     run!(should_set_enh_metafile);
     run!(should_set_enh_metafile_without_clear);
-    run!(should_reject_invalid_enh_metafile);
+    run!(should_reject_invalid_enh_metafile_in_format_setter);
     run!(should_delete_enh_metafile_on_failure);
 }

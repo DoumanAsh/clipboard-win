@@ -231,13 +231,15 @@ impl From<&Bitmap> for u32 {
 #[derive(Copy, Clone)]
 ///Format for enhanced metafile images i.e. `CF_ENHMETAFILE`.
 ///
-///`Setter` expects bytes of EMF file, which are turned into metafile handle.
+///`Setter` accepts EMF file bytes and validates them with [`crate::raw::EnhMetafile::new`]
+///before writing to the clipboard.
 pub struct EnhMetaFile;
 
 impl<T: AsRef<[u8]>> Setter<T> for EnhMetaFile {
     #[inline(always)]
     fn write_clipboard(&self, data: &T) -> SysResult<()> {
-        crate::raw::set_enh_metafile(data.as_ref())
+        let metafile = crate::raw::EnhMetafile::new(data.as_ref())?;
+        crate::raw::set_enh_metafile(metafile)
     }
 }
 

@@ -61,6 +61,7 @@ fn free_enh_metafile(data: HENHMETAFILE, _: usize) {
 
 #[inline(always)]
 fn read_dword_le(data: &[u8], offset: usize) -> Option<DWORD> {
+    //EMF fields use little-endian byte order ([MS-EMF] §1.3.3 Byte Ordering).
     match data.get(offset..offset.checked_add(4)?) {
         Some(&[a, b, c, d]) => Some(DWORD::from_le_bytes([a, b, c, d])),
         _ => None,
@@ -946,10 +947,10 @@ fn set_file_list_inner(paths: &[impl AsRef<str>], empty: EmptyFn) -> SysResult<(
 #[derive(Copy, Clone)]
 ///Enhanced metafile, i.e. raw bytes of EMF file, which passed validation.
 ///
-///All validation is performed by [EnhMetafile::new], separately from system calls,
-///so that errors of invalid input are not mixed with errors of ```SetEnhMetaFileBits```.
+///Use [EnhMetafile::new] to check the EMF header and length before opening the clipboard.
+///The raw setters return errors from Windows API calls.
 ///
-///Not to be confused with [formats::EnhMetaFile], which is clipboard format.
+///For a setter that accepts EMF bytes directly, use [formats::EnhMetaFile].
 pub struct EnhMetafile<'a> {
     data: &'a [u8],
 }
@@ -987,29 +988,28 @@ impl<'a> EnhMetafile<'a> {
 }
 
 #[inline(always)]
-///Sets enhanced metafile onto clipboard, from raw bytes of EMF file, returning whether it was successful.
+///Sets a validated enhanced metafile onto the open clipboard.
 ///
-///Validates `data` by means of [EnhMetafile::new], returning its error before clipboard is changed.
-///
-///Creates metafile handle out of `data` by means of ```SetEnhMetaFileBits``` and sets it as `CF_ENHMETAFILE`.
+///Creates a handle with `SetEnhMetaFileBits` and sets it as `CF_ENHMETAFILE`.
 ///When clipboard accepts the handle, system takes ownership of it.
-///Otherwise the handle is deleted by means of ```DeleteEnhMetaFile```.
+///Otherwise the handle is deleted with `DeleteEnhMetaFile`.
+///Returns errors from `SetEnhMetaFileBits` and `SetClipboardData`.
 ///
 ///This function empties the clipboard before setting the data.
-pub fn set_enh_metafile(data: &[u8]) -> SysResult<()> {
-    set_enh_metafile_inner(EnhMetafile::new(data)?, options::DoClear::EMPTY_FN)
+pub fn set_enh_metafile(metafile: EnhMetafile<'_>) -> SysResult<()> {
+    set_enh_metafile_inner(metafile, options::DoClear::EMPTY_FN)
 }
 
 #[inline(always)]
-///Sets enhanced metafile onto clipboard, from raw bytes of EMF file, returning whether it was successful.
+///Sets a validated enhanced metafile onto the open clipboard.
 ///
 ///Refer to [set_enh_metafile] for details.
 ///
 ///Allows to customize clipboard setting behavior
 ///
 ///- `C` - Specifies clearing behavior
-pub fn set_enh_metafile_with<C: Clearing>(data: &[u8], _is_clear: C) -> SysResult<()> {
-    set_enh_metafile_inner(EnhMetafile::new(data)?, C::EMPTY_FN)
+pub fn set_enh_metafile_with<C: Clearing>(metafile: EnhMetafile<'_>, _is_clear: C) -> SysResult<()> {
+    set_enh_metafile_inner(metafile, C::EMPTY_FN)
 }
 
 fn set_enh_metafile_inner(metafile: EnhMetafile<'_>, clear: EmptyFn) -> SysResult<()> {
