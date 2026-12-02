@@ -947,15 +947,15 @@ fn set_file_list_inner(paths: &[impl AsRef<str>], empty: EmptyFn) -> SysResult<(
 #[derive(Copy, Clone)]
 ///Enhanced metafile, i.e. raw bytes of EMF file, which passed validation.
 ///
-///Use [EnhMetafile::new] to check the EMF header and length before opening the clipboard.
+///Use [EnhMetafileInput::new] to check the EMF header and length before opening the clipboard.
 ///The raw setters return errors from Windows API calls.
 ///
 ///For a setter that accepts EMF bytes directly, use [formats::EnhMetaFile].
-pub struct EnhMetafile<'a> {
+pub struct EnhMetafileInput<'a> {
     data: &'a [u8],
 }
 
-impl<'a> EnhMetafile<'a> {
+impl<'a> EnhMetafileInput<'a> {
     ///Validates raw bytes of EMF file.
     ///
     ///Returns `ERROR_INCORRECT_SIZE` if `data` is shorter than metafile header or than size stated by header.
@@ -996,7 +996,7 @@ impl<'a> EnhMetafile<'a> {
 ///Returns errors from `SetEnhMetaFileBits` and `SetClipboardData`.
 ///
 ///This function empties the clipboard before setting the data.
-pub fn set_enh_metafile(metafile: EnhMetafile<'_>) -> SysResult<()> {
+pub fn set_enh_metafile(metafile: EnhMetafileInput<'_>) -> SysResult<()> {
     set_enh_metafile_inner(metafile, options::DoClear::EMPTY_FN)
 }
 
@@ -1008,14 +1008,14 @@ pub fn set_enh_metafile(metafile: EnhMetafile<'_>) -> SysResult<()> {
 ///Allows to customize clipboard setting behavior
 ///
 ///- `C` - Specifies clearing behavior
-pub fn set_enh_metafile_with<C: Clearing>(metafile: EnhMetafile<'_>, _is_clear: C) -> SysResult<()> {
+pub fn set_enh_metafile_with<C: Clearing>(metafile: EnhMetafileInput<'_>, _is_clear: C) -> SysResult<()> {
     set_enh_metafile_inner(metafile, C::EMPTY_FN)
 }
 
-fn set_enh_metafile_inner(metafile: EnhMetafile<'_>, clear: EmptyFn) -> SysResult<()> {
+fn set_enh_metafile_inner(metafile: EnhMetafileInput<'_>, clear: EmptyFn) -> SysResult<()> {
     let data = metafile.as_bytes();
 
-    //Size fits into c_uint, as validated by EnhMetafile::new
+    //Size fits into c_uint, as validated by EnhMetafileInput::new
     let handle = unsafe {
         SetEnhMetaFileBits(data.len() as c_uint, data.as_ptr())
     };

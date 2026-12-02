@@ -74,7 +74,7 @@ fn gdi_objects() -> u32 {
 fn should_set_enh_metafile() {
     let emf = sample_emf();
     assert_eq!(emf.len(), 128);
-    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
+    let metafile = raw::EnhMetafileInput::new(&emf).expect("Valid metafile");
 
     let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
     EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
@@ -84,7 +84,7 @@ fn should_set_enh_metafile() {
     assert_eq!(read_enh_metafile(), emf);
 
     raw::set_string_with("metafile", NoClear).expect("Write text");
-    raw::set_enh_metafile(metafile).expect("To set metafile and clear text");
+    EnhMetaFile.write_clipboard(&metafile).expect("To set validated metafile and clear text");
 
     assert!(!is_format_avail(CF_UNICODETEXT));
     assert_eq!(read_enh_metafile(), emf);
@@ -92,7 +92,7 @@ fn should_set_enh_metafile() {
 
 fn should_set_enh_metafile_without_clear() {
     let emf = sample_emf();
-    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
+    let metafile = raw::EnhMetafileInput::new(&emf).expect("Valid metafile");
 
     let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
     raw::empty().expect("Empty clipboard");
@@ -126,7 +126,7 @@ fn should_reject_invalid_enh_metafile_in_format_setter() {
 
 fn should_delete_enh_metafile_on_failure() {
     let emf = sample_emf();
-    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
+    let metafile = raw::EnhMetafileInput::new(&emf).expect("Valid metafile");
 
     //Clipboard is not open, so SetClipboardData fails after metafile is created.
     let _ = raw::set_enh_metafile_with(metafile, NoClear).expect_err("Clipboard is not open");
@@ -138,7 +138,7 @@ fn should_delete_enh_metafile_on_failure() {
 }
 
 fn validation_error(data: &[u8]) -> i32 {
-    match raw::EnhMetafile::new(data) {
+    match raw::EnhMetafileInput::new(data) {
         Ok(_) => panic!("Invalid metafile is accepted"),
         Err(error) => error.raw_code(),
     }
@@ -149,13 +149,13 @@ fn validation_error(data: &[u8]) -> i32 {
 fn enh_metafile_should_validate() {
     let emf = sample_emf();
 
-    let metafile = raw::EnhMetafile::new(&emf).expect("Valid metafile");
+    let metafile = raw::EnhMetafileInput::new(&emf).expect("Valid metafile");
     assert_eq!(metafile.as_bytes(), &emf[..]);
 
     //Data past size stated by header is allowed
     let mut longer = emf.clone();
     longer.extend_from_slice(&[0u8; 4]);
-    let metafile = raw::EnhMetafile::new(&longer).expect("Longer than header states");
+    let metafile = raw::EnhMetafileInput::new(&longer).expect("Longer than header states");
     assert_eq!(metafile.as_bytes(), &longer[..]);
 
     assert_eq!(validation_error(&[]), ERROR_INCORRECT_SIZE);

@@ -6,6 +6,7 @@
 //! Description is taken from [Standard Clipboard Formats](https://msdn.microsoft.com/en-us/library/windows/desktop/ff729168%28v=vs.85%29.aspx)
 
 use crate::{SysResult, Getter, Setter};
+use crate::raw::EnhMetafileInput;
 use crate::types::c_uint;
 
 use core::num::NonZeroU32;
@@ -231,15 +232,20 @@ impl From<&Bitmap> for u32 {
 #[derive(Copy, Clone)]
 ///Format for enhanced metafile images i.e. `CF_ENHMETAFILE`.
 ///
-///`Setter` accepts EMF file bytes and validates them with [`crate::raw::EnhMetafile::new`]
-///before writing to the clipboard.
+///Accepts EMF file bytes or an [`EnhMetafileInput`] validated before opening the clipboard.
 pub struct EnhMetaFile;
+
+impl Setter<EnhMetafileInput<'_>> for EnhMetaFile {
+    #[inline(always)]
+    fn write_clipboard(&self, data: &EnhMetafileInput<'_>) -> SysResult<()> {
+        crate::raw::set_enh_metafile(*data)
+    }
+}
 
 impl<T: AsRef<[u8]>> Setter<T> for EnhMetaFile {
     #[inline(always)]
     fn write_clipboard(&self, data: &T) -> SysResult<()> {
-        let metafile = crate::raw::EnhMetafile::new(data.as_ref())?;
-        crate::raw::set_enh_metafile(metafile)
+        self.write_clipboard(&EnhMetafileInput::new(data.as_ref())?)
     }
 }
 
