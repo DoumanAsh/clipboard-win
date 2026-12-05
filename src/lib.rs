@@ -36,6 +36,7 @@
 //! - [RawData](formats/struct.RawData.html) - Writes raw bytes onto specified format.
 //! - [Unicode](formats/struct.Unicode.html) - Writes unicode string onto clipboard.
 //! - [Bitmap](formats/struct.Bitmap.html) - Writes RGB data of image on clipboard.
+//! - [EnhMetaFile](formats/struct.EnhMetaFile.html) - Writes EMF data of image on clipboard.
 //!
 //! Default setters are generic over type allowing anything that can be referenced as byte slice or
 //! `str`

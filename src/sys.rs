@@ -44,6 +44,8 @@ extern "system" {
     pub fn CreateDIBitmap(hdc: HDC, pbmih: *const BITMAPINFOHEADER, flInit: DWORD, pjBits: *const c_void, pbmi: *const BITMAPINFO, iUsage: c_uint) -> HBITMAP;
     pub fn GetDIBits(hdc: HDC, hbm: HBITMAP, start: c_uint, cLines: c_uint, lpvBits: *mut c_void, lpbmi: *mut BITMAPINFO, usage: c_uint) -> c_int;
     pub fn GetObjectW(h: HANDLE, c: c_int, pv: *mut c_void) -> c_int;
+    pub fn SetEnhMetaFileBits(nSize: c_uint, pb: *const u8) -> HENHMETAFILE;
+    pub fn DeleteEnhMetaFile(hmf: HENHMETAFILE) -> BOOL;
 }
 
 #[link(name = "advapi32", kind = "dylib")]
