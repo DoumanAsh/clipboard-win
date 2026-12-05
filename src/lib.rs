@@ -3,9 +3,9 @@
 //!
 //!# Note keeping Clipboard around:
 //!
-//! In Windows [Clipboard](struct.Clipboard.html) opens globally and only one application can set data onto format at the time.
+//! In Windows [Clipboard] opens globally and only one application can set data onto format at the time.
 //!
-//! Therefore as soon as operations are finished, user is advised to close [Clipboard](struct.Clipboard.html).
+//! Therefore as soon as operations are finished, user is advised to close [Clipboard].
 //!
 //!# Features
 //!
@@ -20,7 +20,7 @@
 //!
 //!## Getter
 //!
-//! Library provides various extractors from clipboard to particular format using [Getter](trait.Getter.html):
+//! Library provides various extractors from clipboard to particular format using [Getter]:
 //!
 //! - [RawData](formats/struct.RawData.html) - Reads raw bytes from specified format.
 //! - [Unicode](formats/struct.Unicode.html) - Reads unicode string from clipboard.
@@ -31,7 +31,7 @@
 //!
 //!## Setter
 //!
-//! Library provides various setters onto clipboard by using [Setter](trait.Setter.html):
+//! Library provides various setters onto clipboard by using [Setter]:
 //!
 //! - [RawData](formats/struct.RawData.html) - Writes raw bytes onto specified format.
 //! - [Unicode](formats/struct.Unicode.html) - Writes unicode string onto clipboard.

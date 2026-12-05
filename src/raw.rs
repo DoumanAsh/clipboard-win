@@ -6,9 +6,9 @@
 //!
 //!### Open clipboard
 //! To access any information inside clipboard it is necessary to open it by means of
-//! [open()](fn.open.html).
+//! [open]
 //!
-//! After that Clipboard cannot be opened any more until [close()](fn.close.html) is called.
+//! After that Clipboard cannot be opened any more until [close] is called.
 
 use crate::types::*;
 use crate::sys::*;
@@ -114,7 +114,7 @@ pub fn open() -> SysResult<()> {
 #[inline]
 ///Opens clipboard associating it with specified window handle.
 ///
-///Unless [empty](fn.empty.html) is called, `owner` would be `None`.
+///Unless [empty] is called, `owner` would be `None`.
 ///
 ///Wrapper around ```OpenClipboard```.
 ///
