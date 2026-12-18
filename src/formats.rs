@@ -240,7 +240,7 @@ pub struct EnhMetaFile;
 impl Getter<alloc::vec::Vec<u8>> for EnhMetaFile {
     #[inline(always)]
     fn read_clipboard(&self, out: &mut alloc::vec::Vec<u8>) -> SysResult<usize> {
-        crate::raw::get_enh_metafile(out, usize::MAX)
+        crate::raw::get_enh_metafile(out)
     }
 }
 

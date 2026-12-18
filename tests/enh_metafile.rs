@@ -22,7 +22,6 @@ extern "system" {
 const GR_GDIOBJECTS: u32 = 0;
 const ERROR_INVALID_DATA: i32 = 13;
 const ERROR_INCORRECT_SIZE: i32 = 1462;
-const ERROR_INSUFFICIENT_BUFFER: i32 = 122;
 
 //Smallest picture: header record (with both extensions) and end of file record.
 fn sample_emf() -> Vec<u8> {
@@ -145,12 +144,12 @@ fn should_get_enh_metafile() {
     EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
 
     let mut out = Vec::new();
-    assert_eq!(raw::get_enh_metafile(&mut out, emf.len()).expect("To get metafile"), emf.len());
+    assert_eq!(raw::get_enh_metafile(&mut out).expect("To get metafile"), emf.len());
     assert_eq!(out, emf);
 
     //Appends to what is already there
     let mut out = vec![7u8; 3];
-    assert_eq!(raw::get_enh_metafile(&mut out, usize::MAX).expect("To get metafile"), emf.len());
+    assert_eq!(raw::get_enh_metafile(&mut out).expect("To get metafile"), emf.len());
     assert_eq!(&out[..3], &[7u8; 3]);
     assert_eq!(&out[3..], &emf[..]);
 
@@ -166,24 +165,22 @@ fn should_get_enh_metafile() {
     assert_eq!(read_enh_metafile(), emf);
 }
 
-fn should_limit_get_enh_metafile() {
+fn should_size_enh_metafile() {
     let emf = sample_emf();
 
     let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
     EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
 
-    let mut out = vec![7u8; 3];
-    let error = raw::get_enh_metafile(&mut out, emf.len() - 1).expect_err("Larger than limit");
-    assert_eq!(error.raw_code(), ERROR_INSUFFICIENT_BUFFER);
-    assert_eq!(out, [7u8; 3]);
+    let size = raw::size_enh_metafile().expect("Metafile size");
+    assert_eq!(size.get(), emf.len());
 
-    let error = raw::get_enh_metafile(&mut out, 0).expect_err("Larger than limit");
-    assert_eq!(error.raw_code(), ERROR_INSUFFICIENT_BUFFER);
-    assert_eq!(out, [7u8; 3]);
+    //Size is what reading appends
+    let mut out = Vec::new();
+    assert_eq!(raw::get_enh_metafile(&mut out).expect("To get metafile"), size.get());
+    assert_eq!(out.len(), size.get());
 
-    out.clear();
-    assert_eq!(raw::get_enh_metafile(&mut out, emf.len()).expect("Exactly limit"), emf.len());
-    assert_eq!(out, emf);
+    //Asking leaves metafile on clipboard
+    assert_eq!(raw::size_enh_metafile(), Some(size));
 }
 
 fn should_fail_get_enh_metafile_when_absent() {
@@ -191,8 +188,10 @@ fn should_fail_get_enh_metafile_when_absent() {
     raw::empty().expect("Empty clipboard");
     raw::set_string_with("no metafile", NoClear).expect("Write text");
 
+    assert_eq!(raw::size_enh_metafile(), None);
+
     let mut out = vec![7u8; 3];
-    raw::get_enh_metafile(&mut out, usize::MAX).expect_err("No metafile");
+    raw::get_enh_metafile(&mut out).expect_err("No metafile");
     assert_eq!(out, [7u8; 3]);
 }
 
@@ -203,12 +202,12 @@ fn should_not_leak_on_get_enh_metafile() {
     EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
 
     let mut out = Vec::new();
-    raw::get_enh_metafile(&mut out, usize::MAX).expect("To get metafile");
+    raw::get_enh_metafile(&mut out).expect("To get metafile");
     let before = gdi_objects();
     for _ in 0..64 {
         out.clear();
-        raw::get_enh_metafile(&mut out, usize::MAX).expect("To get metafile");
-        let _ = raw::get_enh_metafile(&mut out, 0).expect_err("Larger than limit");
+        raw::get_enh_metafile(&mut out).expect("To get metafile");
+        raw::size_enh_metafile().expect("Metafile size");
     }
     assert_eq!(gdi_objects(), before);
     assert_eq!(out, emf);
@@ -274,7 +273,7 @@ fn enh_metafile_should_work() {
     run!(should_reject_invalid_enh_metafile_in_format_setter);
     run!(should_delete_enh_metafile_on_failure);
     run!(should_get_enh_metafile);
-    run!(should_limit_get_enh_metafile);
+    run!(should_size_enh_metafile);
     run!(should_fail_get_enh_metafile_when_absent);
     run!(should_not_leak_on_get_enh_metafile);
 }
