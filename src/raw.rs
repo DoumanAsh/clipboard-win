@@ -1048,14 +1048,14 @@ fn set_enh_metafile_inner(metafile: EnhMetafileInput<'_>, clear: EmptyFn) -> Sys
 ///
 ///* [open()](fn.open.html) has been called.
 pub fn size_enh_metafile() -> Option<NonZeroUsize> {
-    let handle = unsafe {GetClipboardData(formats::CF_ENHMETAFILE)};
+    let handle = unsafe { GetClipboardData(formats::CF_ENHMETAFILE) };
 
     if handle.is_null() {
         return None
     }
 
     //With no buffer, the function returns size of metafile
-    let size = unsafe {GetEnhMetaFileBits(handle, 0, ptr::null_mut())};
+    let size = unsafe { GetEnhMetaFileBits(handle, 0, ptr::null_mut()) };
 
     NonZeroUsize::new(size as usize)
 }
@@ -1063,7 +1063,6 @@ pub fn size_enh_metafile() -> Option<NonZeroUsize> {
 ///Reads enhanced metafile, appending bytes of EMF file to `out` and returning number of bytes read on success.
 ///
 ///Retrieves `CF_ENHMETAFILE` handle and copies its content by means of ```GetEnhMetaFileBits```.
-///The handle remains owned by clipboard: it is neither copied nor deleted, so nothing is left to free.
 ///
 ///Returns `ERROR_NOT_ENOUGH_MEMORY` if `out` cannot grow by size of metafile.
 ///
@@ -1090,6 +1089,7 @@ pub fn get_enh_metafile(out: &mut alloc::vec::Vec<u8>) -> SysResult<usize> {
         GetEnhMetaFileBits(handle.as_ptr(), size, out.spare_capacity_mut().as_mut_ptr() as *mut u8)
     };
 
+    //`written > size` is only defensive programming: the API of GetEnhMetaFileBits never writes more than `size` bytes
     if written == 0 || written > size {
         return Err(ErrorCode::last_system());
     }
