@@ -1041,7 +1041,7 @@ fn set_enh_metafile_inner(metafile: EnhMetafileInput<'_>, clear: EmptyFn) -> Sys
 
 ///Returns size in bytes of the enhanced metafile on clipboard.
 ///
-///This is [size](fn.size.html) for `CF_ENHMETAFILE`, which holds a metafile handle rather than a memory block.
+///The counterpart of `size` for `CF_ENHMETAFILE`, which holds a metafile handle rather than a memory block.
 ///Returns `None` if there is no metafile.
 ///
 ///# Pre-conditions:
