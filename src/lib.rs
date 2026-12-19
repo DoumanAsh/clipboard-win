@@ -26,6 +26,7 @@
 //! - [Unicode](formats/struct.Unicode.html) - Reads unicode string from clipboard.
 //! - [Bitmap](formats/struct.Bitmap.html) - Reads RGB data of image on clipboard.
 //! - [FileList](formats/struct.FileList.html) - Reads list of files from clipboard.
+//! - [EnhMetaFile](formats/struct.EnhMetaFile.html) - Reads EMF data of image from clipboard.
 //!
 //! Depending on format, getter can extract data into various data types.
 //!

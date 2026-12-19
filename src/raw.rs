@@ -19,6 +19,7 @@ const CBM_INIT: DWORD = 0x04;
 const BI_RGB: DWORD = 0;
 const DIB_RGB_COLORS: DWORD = 0;
 const ERROR_INCORRECT_SIZE: DWORD = 1462;
+const ERROR_NOT_ENOUGH_MEMORY: DWORD = 8;
 const CP_UTF8: DWORD = 65001;
 //Type of the header record (EMR_HEADER), which starts every enhanced metafile.
 const EMR_HEADER: DWORD = 1;
@@ -1036,6 +1037,68 @@ fn set_enh_metafile_inner(metafile: EnhMetafileInput<'_>, clear: EmptyFn) -> Sys
     //SetClipboardData takes ownership
     mem::forget(handle);
     Ok(())
+}
+
+///Returns size in bytes of the enhanced metafile on clipboard.
+///
+///The counterpart of `size` for `CF_ENHMETAFILE`, which holds a metafile handle rather than a memory block.
+///Returns `None` if there is no metafile.
+///
+///# Pre-conditions:
+///
+///* [open()](fn.open.html) has been called.
+pub fn size_enh_metafile() -> Option<NonZeroUsize> {
+    let handle = unsafe { GetClipboardData(formats::CF_ENHMETAFILE) };
+
+    if handle.is_null() {
+        return None
+    }
+
+    //With no buffer, the function returns size of metafile
+    let size = unsafe { GetEnhMetaFileBits(handle, 0, ptr::null_mut()) };
+
+    NonZeroUsize::new(size as usize)
+}
+
+///Reads enhanced metafile, appending bytes of EMF file to `out` and returning number of bytes read on success.
+///
+///Retrieves `CF_ENHMETAFILE` handle and copies its content by means of ```GetEnhMetaFileBits```.
+///
+///Returns `ERROR_NOT_ENOUGH_MEMORY` if `out` cannot grow by size of metafile.
+///
+///# Pre-conditions:
+///
+///* [open()](fn.open.html) has been called.
+pub fn get_enh_metafile(out: &mut alloc::vec::Vec<u8>) -> SysResult<usize> {
+    let handle = get_clipboard_data(formats::CF_ENHMETAFILE)?;
+
+    //With no buffer, the function returns size of metafile
+    let size = unsafe {
+        GetEnhMetaFileBits(handle.as_ptr(), 0, ptr::null_mut())
+    };
+
+    if size == 0 {
+        return Err(ErrorCode::last_system());
+    }
+
+    if out.try_reserve_exact(size as usize).is_err() {
+        return Err(ErrorCode::new_system(ERROR_NOT_ENOUGH_MEMORY as _));
+    }
+
+    let written = unsafe {
+        GetEnhMetaFileBits(handle.as_ptr(), size, out.spare_capacity_mut().as_mut_ptr() as *mut u8)
+    };
+
+    //`written > size` is only defensive programming: the API of GetEnhMetaFileBits never writes more than `size` bytes
+    if written == 0 || written > size {
+        return Err(ErrorCode::last_system());
+    }
+
+    //The function has initialized `written` bytes of spare capacity
+    unsafe {
+        out.set_len(out.len() + written as usize);
+    }
+    Ok(written as usize)
 }
 
 ///Enumerator over available clipboard formats.

@@ -46,6 +46,7 @@ extern "system" {
     pub fn GetObjectW(h: HANDLE, c: c_int, pv: *mut c_void) -> c_int;
     pub fn SetEnhMetaFileBits(nSize: c_uint, pb: *const u8) -> HENHMETAFILE;
     pub fn DeleteEnhMetaFile(hmf: HENHMETAFILE) -> BOOL;
+    pub fn GetEnhMetaFileBits(hEMF: HENHMETAFILE, nSize: c_uint, lpData: *mut u8) -> c_uint;
 }
 
 #[link(name = "advapi32", kind = "dylib")]

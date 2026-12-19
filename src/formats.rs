@@ -232,8 +232,17 @@ impl From<&Bitmap> for u32 {
 #[derive(Copy, Clone)]
 ///Format for enhanced metafile images i.e. `CF_ENHMETAFILE`.
 ///
-///Accepts EMF file bytes or an [`EnhMetafileInput`] validated before opening the clipboard.
+///`Getter` reads bytes of EMF file, which are copied out of metafile handle.
+///
+///`Setter` accepts EMF file bytes or an [`EnhMetafileInput`] validated before opening the clipboard.
 pub struct EnhMetaFile;
+
+impl Getter<alloc::vec::Vec<u8>> for EnhMetaFile {
+    #[inline(always)]
+    fn read_clipboard(&self, out: &mut alloc::vec::Vec<u8>) -> SysResult<usize> {
+        crate::raw::get_enh_metafile(out)
+    }
+}
 
 impl Setter<EnhMetafileInput<'_>> for EnhMetaFile {
     #[inline(always)]

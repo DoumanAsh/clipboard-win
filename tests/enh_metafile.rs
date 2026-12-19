@@ -1,6 +1,6 @@
 #![cfg(windows)]
 
-use clipboard_win::{Format, Setter, Clipboard, is_format_avail, types};
+use clipboard_win::{Format, Getter, Setter, Clipboard, is_format_avail, types};
 use clipboard_win::raw;
 use clipboard_win::options::NoClear;
 use clipboard_win::formats::{EnhMetaFile, Unicode, CF_ENHMETAFILE, CF_UNICODETEXT};
@@ -137,6 +137,82 @@ fn should_delete_enh_metafile_on_failure() {
     assert_eq!(gdi_objects(), before);
 }
 
+fn should_get_enh_metafile() {
+    let emf = sample_emf();
+
+    let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
+    EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
+
+    let mut out = Vec::new();
+    assert_eq!(raw::get_enh_metafile(&mut out).expect("To get metafile"), emf.len());
+    assert_eq!(out, emf);
+
+    //Appends to what is already there
+    let mut out = vec![7u8; 3];
+    assert_eq!(raw::get_enh_metafile(&mut out).expect("To get metafile"), emf.len());
+    assert_eq!(&out[..3], &[7u8; 3]);
+    assert_eq!(&out[3..], &emf[..]);
+
+    let mut out = Vec::new();
+    assert_eq!(EnhMetaFile.read_clipboard(&mut out).expect("To get metafile"), emf.len());
+    assert_eq!(out, emf);
+
+    let out: Vec<u8> = clipboard_win::get(EnhMetaFile).expect("To get metafile");
+    assert_eq!(out, emf);
+
+    //Reading leaves metafile on clipboard
+    assert!(is_format_avail(CF_ENHMETAFILE));
+    assert_eq!(read_enh_metafile(), emf);
+}
+
+fn should_size_enh_metafile() {
+    let emf = sample_emf();
+
+    let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
+    EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
+
+    let size = raw::size_enh_metafile().expect("Metafile size");
+    assert_eq!(size.get(), emf.len());
+
+    //Size is what reading appends
+    let mut out = Vec::new();
+    assert_eq!(raw::get_enh_metafile(&mut out).expect("To get metafile"), size.get());
+    assert_eq!(out.len(), size.get());
+
+    //Asking leaves metafile on clipboard
+    assert_eq!(raw::size_enh_metafile(), Some(size));
+}
+
+fn should_fail_get_enh_metafile_when_absent() {
+    let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
+    raw::empty().expect("Empty clipboard");
+    raw::set_string_with("no metafile", NoClear).expect("Write text");
+
+    assert_eq!(raw::size_enh_metafile(), None);
+
+    let mut out = vec![7u8; 3];
+    raw::get_enh_metafile(&mut out).expect_err("No metafile");
+    assert_eq!(out, [7u8; 3]);
+}
+
+fn should_not_leak_on_get_enh_metafile() {
+    let emf = sample_emf();
+
+    let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
+    EnhMetaFile.write_clipboard(&emf).expect("To set metafile");
+
+    let mut out = Vec::new();
+    raw::get_enh_metafile(&mut out).expect("To get metafile");
+    let before = gdi_objects();
+    for _ in 0..64 {
+        out.clear();
+        raw::get_enh_metafile(&mut out).expect("To get metafile");
+        raw::size_enh_metafile().expect("Metafile size");
+    }
+    assert_eq!(gdi_objects(), before);
+    assert_eq!(out, emf);
+}
+
 fn validation_error(data: &[u8]) -> i32 {
     match raw::EnhMetafileInput::new(data) {
         Ok(_) => panic!("Invalid metafile is accepted"),
@@ -196,4 +272,8 @@ fn enh_metafile_should_work() {
     run!(should_set_enh_metafile_without_clear);
     run!(should_reject_invalid_enh_metafile_in_format_setter);
     run!(should_delete_enh_metafile_on_failure);
+    run!(should_get_enh_metafile);
+    run!(should_size_enh_metafile);
+    run!(should_fail_get_enh_metafile_when_absent);
+    run!(should_not_leak_on_get_enh_metafile);
 }
