@@ -170,6 +170,31 @@ fn should_set_get_invalid_html() {
 
 }
 
+fn should_set_get_html_bigger() {
+    let _open = Clipboard::new_attempts(10).unwrap();
+    raw::empty().unwrap();
+
+    let input = "x".repeat(1000);
+    let html = Html::new().expect("Create html");
+
+    assert!(!is_format_avail(html.code()));
+    assert!(which_format_avail(&[html.code()]).is_none());
+    let _clip = Clipboard::new_attempts(10).expect("Open clipboard");
+    html.write_clipboard(&input).expect("write clipboard");
+
+    let mut out = String::new();
+    html.read_clipboard(&mut out).expect("read clipboard");
+    assert_eq!(out, input);
+
+    //Check empty output works
+    html.write_clipboard(&"").expect("write clipboard");
+    assert!(is_format_avail(html.into()));
+
+    out.clear();
+    html.read_clipboard(&mut out).expect("read clipboard");
+    assert!(out.is_empty());
+}
+
 macro_rules! run {
     ($name:ident) => {
         println!("Clipboard test: {}...", stringify!($name));
@@ -192,4 +217,5 @@ fn clipboard_should_work() {
     run!(should_set_owner);
     run!(should_set_get_html);
     run!(should_set_get_invalid_html);
+    run!(should_set_get_html_bigger);
 }
