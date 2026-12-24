@@ -440,9 +440,11 @@ fn set_html_inner(format: u32, html: &str, empty: EmptyFn) -> SysResult<()> {
         let mut cursor = 0;
         macro_rules! write_out {
             ($input:expr) => {
-                let input = $input;
-                ptr::copy_nonoverlapping(input.as_ptr() as *const u8, out.as_mut_ptr().add(cursor) as _, input.len());
-                cursor += input.len();
+                {
+                    let input = $input;
+                    ptr::copy_nonoverlapping(input.as_ptr() as *const u8, out.as_mut_ptr().add(cursor) as _, input.len());
+                    cursor += input.len();
+                }
             };
         }
 
@@ -453,25 +455,25 @@ fn set_html_inner(format: u32, html: &str, empty: EmptyFn) -> SysResult<()> {
         let _ = write!(&mut len_buffer, "{:0>10}", HEADER_SIZE);
         write_out!(html::START_HTML);
         write_out!([html::SEP as u8]);
-        write_out!(&len_buffer);
+        write_out!(len_buffer.take());
         write_out!(html::NEWLINE);
 
         let _ = write!(&mut len_buffer, "{:0>10}", total_size);
         write_out!(html::END_HTML);
         write_out!([html::SEP as u8]);
-        write_out!(&len_buffer);
+        write_out!(len_buffer.take());
         write_out!(html::NEWLINE);
 
         let _ = write!(&mut len_buffer, "{:0>10}", FRAGMENT_OFFSET);
         write_out!(html::START_FRAGMENT);
         write_out!([html::SEP as u8]);
-        write_out!(&len_buffer);
+        write_out!(len_buffer.take());
         write_out!(html::NEWLINE);
 
         let _ = write!(&mut len_buffer, "{:0>10}", total_size - html::BODY_FOOTER.len());
         write_out!(html::END_FRAGMENT);
         write_out!([html::SEP as u8]);
-        write_out!(&len_buffer);
+        write_out!(len_buffer.take());
         write_out!(html::NEWLINE);
 
         //Verify StartHTML is correct
